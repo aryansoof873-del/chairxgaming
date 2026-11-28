@@ -1,0 +1,105 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChairX Admin Dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f4f6;color:#172033;font-family:Arial,sans-serif}
+header{background:#111827;color:white;padding:20px}
+header h2{margin:0}
+main{max-width:1000px;margin:25px auto;padding:15px}
+.panel,.order{background:white;border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 2px 8px #0000000d}
+input{width:100%;padding:13px;border:1px solid #ccd1da;border-radius:8px;margin:8px 0}
+button{padding:12px 18px;border:0;border-radius:8px;background:#2563eb;color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.6}
+.muted{color:#667085;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.amount{font-weight:bold;color:#087443}
+.status{font-weight:bold}
+.error{color:#b42318}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h2>ChairX Admin Dashboard</h2></header>
+<main>
+<section class="panel">
+<h3>Admin Login</h3>
+<input id="token" type="password" placeholder="Enter Admin Token">
+<button id="loadBtn" onclick="loadOrders()">Login / Load Orders</button>
+<p class="muted">Your token is used only for this request and is not saved.</p>
+<p id="message"></p>
+</section>
+<section>
+<h3>Customer Orders</h3>
+<div id="orders"><p class="muted">Login to view orders.</p></div>
+</section>
+</main>
+<script>
+async function loadOrders(){
+ const token=document.getElementById("token").value.trim();
+ const message=document.getElementById("message");
+ const orders=document.getElementById("orders");
+ const button=document.getElementById("loadBtn");
+
+ if(!token){message.textContent="Please enter Admin Token.";message.className="error";return;}
+
+ button.disabled=true;
+ message.textContent="Loading orders...";
+ message.className="muted";
+ orders.innerHTML="";
+
+ try{
+  const response=await fetch("https://chairxgaming-backend.onrender.com/api/admin/orders",{
+   headers:{Authorization:"Bearer "+token}
+  });
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||"Unable to load orders.");
+
+  if(!data.orders||data.orders.length===0){
+   orders.innerHTML="<div class='panel'>No orders found.</div>";
+  }else{
+   orders.innerHTML=data.orders.map(o=>{
+    const c=o.customer||{};
+    const s=o.shipping||{};
+    const address=[s.line,s.landmark,s.city,s.state,s.pincode].filter(Boolean).join(", ");
+    const items=(o.items||[]).map(i=>
+     `<div>${escapeHTML(i.name)} × ${escapeHTML(i.q)}</div>`
+    ).join("");
+
+    return `<article class="order">
+     <h3>Order: ${escapeHTML(o.orderId)}</h3>
+     <p class="status">Status: ${escapeHTML(o.status)}</p>
+     <div class="grid">
+      <div><b>Customer</b><br>${escapeHTML(c.name||s.name||"Not available")}</div>
+      <div><b>Phone</b><br>${escapeHTML(c.phone||"Not available")}</div>
+      <div><b>Total</b><br>₹${Number(o.total||0).toFixed(2)}</div>
+      <div><b>Advance Paid</b><br>₹${Number(o.advance||0).toFixed(2)}</div>
+      <div><b>COD to Collect</b><br><span class="amount">₹${Number(o.codToCollect||o.cod||0).toFixed(2)}</span></div>
+      <div><b>Order Date</b><br>${o.createdAt?new Date(o.createdAt).toLocaleString():"Not available"}</div>
+     </div>
+     <p><b>Address:</b><br>${escapeHTML(address||"Not available")}</p>
+     <p><b>Items:</b><br>${items||"Not available"}</p>
+    </article>`;
+   }).join("");
+  }
+  message.textContent="Orders loaded successfully.";
+  message.className="amount";
+ }catch(error){
+  message.textContent=error.message;
+  message.className="error";
+ }finally{
+  button.disabled=false;
+ }
+}
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+</script>
+</body>
+</html>
