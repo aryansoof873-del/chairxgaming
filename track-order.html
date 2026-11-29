@@ -1,0 +1,212 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Track Your Order | ChairX Gaming</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+  background: #f4f4f4;
+  color: #222;
+}
+
+.container {
+  max-width: 450px;
+  margin: 50px auto;
+  padding: 25px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 18px #0001;
+}
+
+h1 {
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #666;
+  margin-bottom: 25px;
+}
+
+input {
+  width: 100%;
+  padding: 14px;
+  margin: 10px 0;
+  border: 1px solid #ccc;
+  border-radius: 7px;
+  font-size: 16px;
+}
+
+button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #111;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .6;
+}
+
+#result {
+  margin-top: 22px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  padding: 12px;
+  background: #f1f1f1;
+  border-radius: 7px;
+  margin: 12px 0;
+}
+
+.error {
+  color: #c62828;
+}
+
+.success {
+  color: #16803c;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>ChairX Gaming</h1>
+  <p class="subtitle">Track Your Order</p>
+
+  <form id="trackForm">
+
+    <input
+      type="text"
+      id="orderId"
+      placeholder="Enter Order ID"
+      required
+    >
+
+    <input
+      type="tel"
+      id="phone"
+      placeholder="Enter Registered Mobile Number"
+      required
+    >
+
+    <button type="submit" id="trackButton">
+      Track Order
+    </button>
+
+  </form>
+
+  <div id="result"></div>
+
+</div>
+
+<script>
+const API_URL = "https://chairxgaming-backend.onrender.com";
+
+const form = document.getElementById("trackForm");
+const result = document.getElementById("result");
+const button = document.getElementById("trackButton");
+
+form.addEventListener("submit", async function(e) {
+  e.preventDefault();
+
+  const orderId = document.getElementById("orderId").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+
+  result.textContent = "";
+  button.disabled = true;
+  button.textContent = "Checking...";
+
+  try {
+    const response = await fetch(API_URL + "/api/track-order", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ orderId, phone })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Unable to find your order.");
+    }
+
+    if (!data.confirmed) {
+      result.innerHTML = `
+        <div class="status">
+          <h3>Payment Not Confirmed</h3>
+          <p><b>Order ID:</b> ${escapeHTML(data.orderId)}</p>
+          <p><b>Payment Status:</b> ${escapeHTML(data.paymentStatus)}</p>
+          <p>${escapeHTML(data.message)}</p>
+        </div>
+      `;
+      return;
+    }
+
+    const items = (data.items || []).map(item => `
+      <p>${escapeHTML(item.name)} × ${Number(item.q)}</p>
+    `).join("");
+
+    result.innerHTML = `
+      <div class="status">
+        <h3 class="success">Order Confirmed!</h3>
+        <p><b>Order ID:</b> ${escapeHTML(data.orderId)}</p>
+        <p><b>Payment:</b> ${escapeHTML(data.paymentStatus)}</p>
+        <p><b>Delivery Status:</b> ${escapeHTML(data.fulfillmentStatus)}</p>
+        <p><b>Total:</b> ₹${Number(data.total).toFixed(2)}</p>
+        <p><b>Advance Paid:</b> ₹${Number(data.advance).toFixed(2)}</p>
+        <p><b>COD Amount:</b> ₹${Number(data.codToCollect).toFixed(2)}</p>
+        <hr>
+        <b>Products:</b>
+        ${items}
+      </div>
+    `;
+
+  } catch (error) {
+    result.innerHTML = `
+      <p class="error">${escapeHTML(error.message)}</p>
+    `;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Track Order";
+  }
+});
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, function(char) {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[char];
+  });
+}
+</script>
+
+</body>
+</html>
